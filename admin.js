@@ -639,12 +639,16 @@ function renderJournalAdminList(classId) {
         const imagesHtml = (entry.images || [])
           .map((url) => `<img src="${escapeHtml(url)}" class="journal-thumb" />`)
           .join("");
+        const authorHtml = `<p class="date" style="margin-top:6px;">Đăng bởi: ${escapeHtml(entry.authorName || "Không rõ")}${
+          entry.authorRole ? " - " + escapeHtml(entry.authorRole) : ""
+        }</p>`;
         const div = document.createElement("div");
         div.className = "journal-post";
         div.innerHTML = `
           <span class="date">${escapeHtml(dateStr)}</span>
           <p>${escapeHtml(entry.content || "")}</p>
           <div class="journal-images">${imagesHtml}</div>
+          ${authorHtml}
           <div style="margin-top:8px;display:flex;gap:14px;">
             <button type="button" class="mini-btn" data-action="edit">Sửa</button>
             <button type="button" class="mini-btn" data-action="delete" style="color:var(--muted);">Xoá</button>
