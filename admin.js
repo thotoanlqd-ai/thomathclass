@@ -2361,9 +2361,33 @@ function loadOnceFeeTable() {
           (f) =>
             `${escapeHtml(fees[f].title)}: <strong>${fees[f].paid}</strong> đã đóng / <strong>${fees[f].unpaid}</strong> chưa đóng — đã thu <strong>${escapeHtml(
               fees[f].collected.toLocaleString("vi-VN")
-            )}đ</strong>`
+            )}đ</strong> <button type="button" class="mini-btn" data-del-fee="${escapeHtml(f)}" style="color:var(--muted);">Xoá khoản này</button>`
         )
         .join("<br>");
+
+      summaryEl.querySelectorAll("button[data-del-fee]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fee = fees[btn.dataset.delFee];
+          if (!fee) return;
+          const warnPaid = fee.paid ? `\n⚠️ Đã có ${fee.paid} em đóng (${fee.collected.toLocaleString("vi-VN")}đ) — bản ghi đóng tiền cũng sẽ mất.` : "";
+          if (!confirm(`Xoá khoản thu "${fee.title}" của cả lớp 10C5? Không thể hoàn tác.${warnPaid}`)) return;
+          btn.disabled = true;
+          db.collection("tuition")
+            .where("classId", "==", ONCE_FEE_CLASS_ID)
+            .where("feeId", "==", fee.feeId)
+            .get()
+            .then((qs) => {
+              const batch = db.batch();
+              qs.forEach((d) => batch.delete(d.ref));
+              return batch.commit();
+            })
+            .then(() => loadOnceFeeTable())
+            .catch((err) => {
+              btn.disabled = false;
+              alert("Lỗi: " + err.message);
+            });
+        });
+      });
 
       onceFeeStudents.forEach((s) => {
         const tr = document.createElement("tr");
