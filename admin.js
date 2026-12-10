@@ -1576,6 +1576,7 @@ function resetContentForm() {
   document.getElementById("content-tag").value = "";
   document.getElementById("content-link-url").value = "";
   document.getElementById("content-link-label").value = "";
+  document.getElementById("content-extra-links").value = "";
   document.getElementById("content-zalo-link").value = "";
   document.getElementById("content-zalo-row").hidden = currentContentCategory !== "khoahoc";
   document.getElementById("content-error").textContent = "";
@@ -1636,6 +1637,7 @@ function editContentItem(id, data) {
   document.getElementById("content-tag").value = data.tag || "";
   document.getElementById("content-link-url").value = "";
   document.getElementById("content-link-label").value = "";
+  document.getElementById("content-extra-links").value = "";
   document.getElementById("content-zalo-link").value = "";
   document.getElementById("content-zalo-row").hidden = currentContentCategory !== "khoahoc";
   document.getElementById("content-error").textContent = "";
@@ -1653,6 +1655,9 @@ function editContentItem(id, data) {
       if (snap.exists && currentEditingContentId === id) {
         document.getElementById("content-link-url").value = snap.data().linkUrl || "";
         document.getElementById("content-link-label").value = snap.data().linkLabel || "";
+        document.getElementById("content-extra-links").value = (snap.data().extraLinks || [])
+          .map((l) => l.label + " | " + l.url)
+          .join("\n");
         document.getElementById("content-zalo-link").value = snap.data().zaloGroupLink || "";
       }
     })
@@ -1693,6 +1698,24 @@ document.getElementById("btn-content-save").addEventListener("click", () => {
     return;
   }
 
+  // Link thêm: mỗi dòng "Tên nút | https://..." — thẻ sẽ hiện mỗi link một nút
+  const extraLines = document.getElementById("content-extra-links").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  const extraLinks = [];
+  for (const line of extraLines) {
+    const cut = line.indexOf("|");
+    const label = line.slice(0, cut).trim();
+    const url = line.slice(cut + 1).trim();
+    if (cut < 0 || !label || !/^https?:\/\//i.test(url)) {
+      errorEl.textContent = 'Mỗi dòng link thêm viết dạng "Tên nút | https://..."';
+      return;
+    }
+    extraLinks.push({ label, url });
+  }
+  if (extraLinks.length && !linkUrl) {
+    errorEl.textContent = "Thầy điền Link nội dung (nút đầu tiên) trước khi thêm link khác.";
+    return;
+  }
+
   const data = {
     category: currentContentCategory,
     title,
@@ -1700,6 +1723,8 @@ document.getElementById("btn-content-save").addEventListener("click", () => {
     price,
     tag,
     amountVnd: amountRaw === "" ? null : Number(amountRaw),
+    // Chỉ tên nút nằm ở doc công khai, link thật vẫn nằm trong private/content
+    linkNames: extraLinks.length ? [linkLabel || "Xem nội dung", ...extraLinks.map((l) => l.label)] : [],
   };
 
   // Link nội dung thật lưu riêng ở subcollection private — chỉ ai đã mua mới đọc được (xem firestore-rules.txt)
@@ -1709,7 +1734,7 @@ document.getElementById("btn-content-save").addEventListener("click", () => {
       .doc(productId)
       .collection("private")
       .doc("content")
-      .set({ linkUrl, linkLabel, zaloGroupLink });
+      .set({ linkUrl, linkLabel, zaloGroupLink, extraLinks });
   }
 
   errorEl.textContent = "Đang lưu...";

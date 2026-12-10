@@ -129,7 +129,8 @@ function setActiveFilter(activeBtn, filterSlug) {
 
 // Mở nội dung của 1 sản phẩm đã sở hữu — đọc link ngay lúc bấm (không lưu link ra HTML
 // công khai), theo đúng rule products/{id}/private/content chỉ ai đã mua mới đọc được.
-function openOwnedContent(p, btnEl) {
+// linkIndex: 0 = link chính (linkUrl), 1 trở đi = extraLinks (thẻ có nhiều nút).
+function openOwnedContent(p, btnEl, linkIndex) {
   const originalLabel = btnEl.textContent;
   btnEl.disabled = true;
   btnEl.textContent = "Đang mở...";
@@ -141,8 +142,11 @@ function openOwnedContent(p, btnEl) {
     .then((snap) => {
       btnEl.disabled = false;
       btnEl.textContent = originalLabel;
-      if (snap.exists && snap.data().linkUrl) {
-        window.open(snap.data().linkUrl, "_blank", "noopener");
+      const content = snap.exists ? snap.data() : {};
+      const extra = (content.extraLinks || [])[linkIndex - 1];
+      const url = linkIndex ? extra && extra.url : content.linkUrl;
+      if (url) {
+        window.open(url, "_blank", "noopener");
       } else {
         alert("Nội dung đang được Thầy cập nhật, thầy/em quay lại sau nhé.");
       }
@@ -173,8 +177,12 @@ function renderProductGrid(products) {
     const iconSvg = CATEGORY_ICONS[PRODUCT_CATEGORY] || CATEGORY_ICONS.tailieu;
     const owned = !!purchasesMap[p.id];
     const isCourse = PRODUCT_CATEGORY === "khoahoc";
+    const linkNames = p.linkNames && p.linkNames.length > 1 ? p.linkNames : ["Xem/Tải nội dung"];
+    const openHtml = linkNames
+      .map((name) => '<button class="btn btn-primary btn-small" data-action="open">' + escapeHtmlP(name) + "</button>")
+      .join("");
     const actionHtml = owned
-      ? '<button class="btn btn-primary btn-small" data-action="open">Xem/Tải nội dung</button>' +
+      ? openHtml +
         (isCourse ? '<a href="#" target="_blank" rel="noopener" class="btn btn-outline btn-small" data-action="zalo-group" hidden>Tham gia nhóm Zalo</a>' : "")
       : '<button class="btn btn-primary btn-small" data-action="buy">' + escapeHtmlP(BUY_LABEL) + "</button>";
 
@@ -201,7 +209,9 @@ function renderProductGrid(products) {
 
     const actionBtn = card.querySelector('[data-action="open"], [data-action="buy"]');
     if (owned) {
-      actionBtn.addEventListener("click", () => openOwnedContent(p, actionBtn));
+      card.querySelectorAll('[data-action="open"]').forEach((btn, i) => {
+        btn.addEventListener("click", () => openOwnedContent(p, btn, i));
+      });
     } else {
       actionBtn.addEventListener("click", () => {
         handleBuyClick({
